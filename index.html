@@ -569,7 +569,7 @@ const SECCIONES = [
 
 const H = 3600000;
 const CLAVE = 'mant-app-v1';
-const VERSION_APP = '1.4.2.7';
+const VERSION_APP = '1.4.2.8';
 
 function estadoInicial(){
   return {
@@ -3460,6 +3460,11 @@ function ajGasoil(){
 
 /* ---------- novedades de la versión ---------- */
 const NOVEDADES = [
+  'Datos para Luca: ahora sale un parte por cada labor (campo y apero). Cada uno lleva su superficie, sin duplicarla, y el gasoil repartido por las horas de cada apero.',
+  'Datos para Luca: el precio del gasoil sale con tres decimales (1,555 €/L y no 1,6).',
+  'Datos para Luca: el remolque ya no saca parte, porque es solo transporte.'
+];
+const NOVEDADES_1427 = [
   'Arreglado: en la tablet, con la app instalada, la vista horizontal (menú a la derecha e Inicio a dos columnas) ya funciona.',
   'Arreglado: en tablets o móviles con navegador antiguo no se veían las ventanas (Ajustes, la nube de Drive y las demás).'
 ];
@@ -5235,43 +5240,53 @@ function precioGasoilEn(ms){
   ].filter(x=>x.f<=ms+DIA).sort((a,b)=>b.f-a.f);
   return c.length ? c[0].p : null;
 }
+function fmtPrecio(p){ return (Math.round(p*1000)/1000).toLocaleString('es-ES',{minimumFractionDigits:3, maximumFractionDigits:3}); }
+const esRemolqueLuca = ap => !!ap && /remolque/.test(norm(ap.nombre));
+/* un parte por labor: campo + apero (+ forma) del día */
 function partesLuca(d0){
-  const d1 = sumarDias(d0,1), porCampo = {};
+  const d1 = sumarDias(d0,1), porLabor = {};
   todasSesiones().forEach(({s})=>s.tramos.forEach(t=>{
     if(t.modo!=='campo' || !t.campo || !campo(t.campo)) return;
     if(Math.min(t.fin||Date.now(), d1) <= Math.max(t.inicio, d0)) return;
-    const o = porCampo[t.campo] || (porCampo[t.campo] = {campo:t.campo, aperos:new Map(), tractores:new Set(), tbs:new Set()});
-    const ap = apero(t.apero), k = (t.apero||'')+'|'+(t.forma||'');
-    if(!o.aperos.has(k)) o.aperos.set(k, {ap, forma:t.forma});
+    if(esRemolqueLuca(apero(t.apero))) return; /* el remolque es solo transporte: no va a Luca */
+    const k = t.campo+'|'+(t.apero||'')+'|'+(t.forma||'');
+    const o = porLabor[k] || (porLabor[k] = {campo:t.campo, apero:t.apero||'', forma:t.forma||'', ap:apero(t.apero), tractores:new Set(), tbs:new Set()});
     if(t.tractor) o.tractores.add(t.tractor);
     if(t.trabajo) o.tbs.add(t.trabajo);
   }));
   const tr = tramosTodos(), cache = {}, visitas = visitasCampo();
-  return Object.values(porCampo).map(o=>{
+  return Object.values(porLabor).map(o=>{
     const c = campo(o.campo);
+    /* superficie: la del campo (por las pasadas de esa labor); si hay varios trabajos de la misma labor el mismo día, no se suman */
     const ids = [...o.tbs].map(id=>S.trabajos.find(x=>x.id===id)).filter(Boolean);
-    const ha = ids.length ? ids.reduce((s,x)=>s+haTb(x),0) : c.ha;
+    const ha = ids.length ? Math.max(...ids.map(haTb)) : c.ha;
+    /* gasoil: el de cada visita al campo, repartido entre los aperos por las horas de cada uno */
     let L = 0, n = 0, exacto = true;
-    visitas.filter(v=>v.campo===o.campo && v.b>d0 && v.a<d1).forEach(v=>{ const r = gasoilVisita(v, cache, tr); if(r){ L += r.L; n++; if(!r.exacto) exacto=false; } });
+    visitas.filter(v=>v.campo===o.campo && v.b>d0 && v.a<d1).forEach(v=>{
+      const ms = t => Math.max(0,(t.fin||Date.now())-t.inicio);
+      const mio = v.tramos.filter(t=>(t.apero||'')===o.apero && (t.forma||'')===o.forma).reduce((x,t)=>x+ms(t),0);
+      if(mio<=0) return;
+      const total = v.tramos.reduce((x,t)=>x+ms(t),0) || 1;
+      const r = gasoilVisita(v, cache, tr);
+      if(r){ L += r.L*mio/total; n++; if(!r.exacto) exacto=false; }
+    });
     const precio = n ? precioGasoilEn(d0) : null;
-    const labores = [...o.aperos.values()].map(({ap, forma})=>({nombre: ap?ap.nombre:'Sin apero', ...(laborLuca(ap, forma)||{})}));
+    const lab = {nombre: o.ap ? o.ap.nombre : 'Sin apero', ...(laborLuca(o.ap, o.forma||undefined)||{})};
     const maq = [...o.tractores].map(id=>tractor(id)).filter(Boolean).map(t=>t.nombre.replace(/\s+/g,'')).join(', ') || 'Puma240';
     const lineas = [`Fecha: ${new Date(d0).toLocaleDateString('es-ES')}`, `Campo: ${c.nombre}`, `Superficie: ${fmtHa(ha)} ha`];
-    labores.forEach(l=>{
-      lineas.push(`Labor: ${l.labor || '(sin definir para '+l.nombre+')'}`);
-      if(l.tipo) lineas.push(`Tipo: ${l.tipo}`);
-      if(l.labor==='Laboreo') lineas.push('Profundidad: 15 cm');
-      lineas.push(`Apero: ${l.nombre}`);
-    });
+    lineas.push(`Labor: ${lab.labor || '(sin definir para '+lab.nombre+')'}`);
+    if(lab.tipo) lineas.push(`Tipo: ${lab.tipo}`);
+    if(lab.labor==='Laboreo') lineas.push('Profundidad: 15 cm');
+    lineas.push(`Apero: ${lab.nombre}`);
     lineas.push('Operario: Alejandro Egea Landarech', `Máquina: ${maq}`);
-    if(n){ lineas.push(`Gasoil: ${fmtH(L)} L (${exacto?'exacto':'aproximado'})`); if(precio!=null) lineas.push(`Precio del gasoil: ${fmtH(precio)} €/L. Coste: ${fmtH(L*precio)} €`); }
-    return {campo:o.campo, nombre:c.nombre, texto:lineas.join('\n'), sinLabor:labores.some(l=>!l.labor)};
-  }).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+    if(n){ lineas.push(`Gasoil: ${fmtH(L)} L (${exacto?'exacto':'aproximado'})`); if(precio!=null) lineas.push(`Precio del gasoil: ${fmtPrecio(precio)} €/L. Coste: ${fmtH(L*precio)} €`); }
+    return {campo:o.campo, nombre:c.nombre, apero:lab.nombre, texto:lineas.join('\n'), sinLabor:!lab.labor};
+  }).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es') || a.apero.localeCompare(b.apero,'es'));
 }
 function hojaLuca(d0){
   const ps = partesLuca(d0);
   const tit = new Date(d0).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
-  abrirHoja(`<h3>Datos para Luca</h3><p>${esc(tit)}. Un parte por campo. Sin carretera, parado ni horas de máquina.</p>
+  abrirHoja(`<h3>Datos para Luca</h3><p>${esc(tit)}. Un parte por labor (campo y apero). Sin carretera, parado ni horas de máquina.</p>
     ${ps.length ? ps.map((p,i)=>`<div class="parteluca"><pre>${esc(p.texto)}</pre>${p.sinLabor?'<p class="nota" style="margin:0 0 6px">Hay un apero sin labor asignada: complétala a mano en Luca.</p>':''}<div class="acciones" style="margin-top:6px"><button data-cp="${i}">Copiar este parte</button></div></div>`).join('') : '<div class="vacio">Este día no hay trabajo en campos conocidos.</div>'}
     <div class="err" id="err"></div>
     <div class="acciones"><button id="no">Cerrar</button>${ps.length>1?'<button class="ok" id="todo">Copiar todos</button>':''}</div>`,()=>{
