@@ -112,6 +112,20 @@ button.pausa:focus-visible{outline:3px solid var(--campo);outline-offset:2px}
 .dot{width:12px;height:12px;border-radius:3px;flex:none}
 .dot.r{background:var(--rojo)} .dot.y{background:var(--amarillo)}
 .av .q{margin-left:auto;color:var(--text2);font-size:14px;white-space:nowrap}
+.avisos:not(.avpts) .av{cursor:pointer}
+.avpts{margin-top:16px}
+.avp{display:flex;align-items:center;gap:10px;width:100%;padding:9px 0;font:inherit;font-size:15px;background:none;border:0;color:inherit;text-align:left;cursor:pointer}
+.avp + .avp{border-top:1px solid var(--line)}
+.avp .q{margin-left:auto;color:var(--text2);font-size:14px;white-space:nowrap}
+.dot.p{background:var(--tierra)}
+.avpts + .avisos{margin-top:10px}
+.sqr{display:inline-block;width:18px;height:18px;border-radius:5px;border:1.5px solid var(--line);margin-right:8px;vertical-align:-3px}
+.sqr.on{background:var(--campo);border-color:var(--campo)}
+.ptf.sel{background:var(--tierra-bg)}
+.ptav{margin-top:14px;padding:4px 2px}
+.ptav summary{cursor:pointer;font-size:14px;color:var(--text2);padding:6px 0}
+.geobox{margin-top:6px}
+.acciones button svg{width:20px;height:20px;vertical-align:-4px;margin-right:2px}
 .vacio{color:var(--text2);font-size:15px;padding:8px 0 10px}
 .navwrap{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
 .navin{max-width:480px;margin:0 auto;display:flex;align-items:stretch}
@@ -452,14 +466,15 @@ details.arr{margin:12px 0 0} details.arr summary{cursor:pointer;color:var(--text
   .hz-der .ultv{margin:4px 2px 0;font-size:12.5px;text-align:left}
   .hz-der .hoyl{margin:6px 2px 0;font-size:13px;text-align:left}
   .hz-der .salir{margin:8px 0 0;padding:8px;font-size:15px}
-  .hz-der .rapidos{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 0}
+  .hz-der .rapidos{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:6px 0 0}
   .hz-der .rapidos .chip:last-child:nth-child(odd){grid-column:auto}
   .hz-der .chip{padding:8px 4px;font-size:13px;gap:5px;line-height:1.15;text-align:center}
   .hz-der .chip svg{width:18px;height:18px;flex:none}
   .hz-der .avisos{margin:8px 0 0;padding:0 12px;min-height:0;overflow:hidden}
   .hz-der .avisos h2{margin:6px 0 0;font-size:12.5px}
-  .hz-der .av ~ .av{display:none}
-  .hz-der .av{padding:4px 0 6px;font-size:14px;line-height:1.3;white-space:nowrap}
+  .hz-der .av ~ .av,.hz-der .avp ~ .avp{display:none}
+  .hz-der .av,.hz-der .avp{padding:4px 0 6px;font-size:14px;line-height:1.3;white-space:nowrap}
+  .hz-der .avpts{margin:6px 0 0}
   .hz-der .av > span:not([class]){min-width:0;overflow:hidden;text-overflow:ellipsis}
   .hz-der .av br,.hz-der .av > span:not([class]) > span,.hz-der .av .ahora{display:none}
   .hz-der .avisos .vacio{padding:6px 0 8px;font-size:14px}
@@ -561,15 +576,17 @@ const I = {
   bell:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>'
 };
 
+I.pin = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.5-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>';
+
 const NAV6 = ['inicio','mant','maquinas','gasoil','notif','averias'];
 const SECCIONES = [
   ['inicio','Inicio',I.home],['mant','Mantenim.',I.tool],['maquinas','Máquinas',I.tractor],['gasoil','Combustible',I.gas],
-  ['averias','Averías',I.warn],['notif','Avisos',I.bell],['campos','Campos',I.parcela],['stats','Estadísticas',I.chart],['ajustes','Ajustes',I.gear],['cuaderno','Cuaderno',I.home]
+  ['averias','Averías',I.warn],['notif','Taller',I.bell],['campos','Campos',I.parcela],['stats','Estadísticas',I.chart],['ajustes','Ajustes',I.gear],['cuaderno','Cuaderno',I.home]
 ];
 
 const H = 3600000;
 const CLAVE = 'mant-app-v1';
-const VERSION_APP = '1.4.2.8';
+const VERSION_APP = '1.4.2.9';
 
 function estadoInicial(){
   return {
@@ -588,6 +605,7 @@ const LUGARES_BASE = [{"id":"granja","nombre":"Granja","recintos":["31/103/0/0/1
 let S;
 try{ S = JSON.parse(localStorage.getItem(CLAVE)) || estadoInicial(); }catch(e){ S = estadoInicial(); }
 function guardar(){ try{ localStorage.setItem(CLAVE, JSON.stringify(S)); }catch(e){} if(typeof marcarPendiente==='function') marcarPendiente(); if(typeof notiSesion==='function') notiSesion(); }
+const TIPOS_PUNTO_BASE = [{id:'piedra', nombre:'Piedra', aviso:true}, {id:'corro', nombre:'Corro de piedra', aviso:true}, {id:'nota', nombre:'Nota', aviso:true, res:true}, {id:'zona', nombre:'Zona', aviso:true, res:true}];
 function migrar(){
 if(!S.hechos) S.hechos = [];
 if(!S.deposito) S.deposito = {capacidad:2000, movs:[]};
@@ -618,6 +636,10 @@ LUGARES_BASE.forEach(l=>{ if(!S.lugares.some(x=>x.id===l.id)) S.lugares.push(JSO
 if(S.posActiva==null) S.posActiva = true;
 if(!S.tiempo) S.tiempo = 'windy';
 if(!S.niveles) S.niveles = [];
+/* 1.4.2.9: puntos de interés y sus tipos */
+if(!S.puntos) S.puntos = [];
+if(!S.tiposPunto) S.tiposPunto = [];
+TIPOS_PUNTO_BASE.forEach(b=>{ if(!S.tiposPunto.some(x=>x.id===b.id)) S.tiposPunto.push({...b}); });
 /* 1.4.2: Chisel y formas de uso del molón */
 migrarAperos142();
 migrarJornada142();
@@ -1269,6 +1291,7 @@ function hojaLitros(){
 
 /* ---------- vistas ---------- */
 let seccion = 'inicio';
+let puntosVista = false, puntosEntrar = false;
 function pintarNav(){
   const nav = cuentaAvisos();
   $('#nav').innerHTML = NAV6.map(id=>SECCIONES.find(x=>x[0]===id)).map(([id,txt,ic])=>{ const nb = id==='notif' && nav.n ? `<span class="nb ${nav.r?'':'y'}">${nav.n}</span>` : '';
@@ -1281,7 +1304,7 @@ function irA(id, desdeHistorial){
   if(id===seccion) return;
   if(id==='dias') diasModo='cal';
   if(id==='maquinas') maqFicha=null;
-  if(id==='campos') campoFicha=null;
+  if(id==='campos'){ campoFicha=null; puntosVista=!!puntosEntrar; puntosEntrar=false; }
   if(!desdeHistorial) history.pushState({s:id},'');
   seccion=id; pintar();
 }
@@ -1339,7 +1362,9 @@ function pintarInicio(){
       <button class="chip" id="bh">${I.cam}Horómetro</button>
       <button class="chip" id="br">${I.gas}Repostar</button>
       <button class="chip" id="bcod">${I.warn}Código de fallo</button>
+      <button class="chip" id="bpt">${I.pin}Poner punto</button>
     </div>
+    ${avisosPuntosHtml()}
     <section class="avisos" aria-label="Avisos más urgentes">
       <h2>Avisos de lo que llevas puesto</h2>
       ${tarjetas ? `<div style="padding-top:6px">${tarjetas}</div>` : ''}
@@ -1354,6 +1379,9 @@ function pintarInicio(){
   pulsacionLarga($('#br'), hojaRepostar, hojaLitros);
   pulsacionLarga($('#bp'), ()=>pausar(), ()=>hojaHora('pausa'));
   $('#bcod').onclick=hojaCodigo;
+  $('#bpt').onclick=hojaPunto;
+  document.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>abrirPuntos(b.dataset.pt));
+  document.querySelectorAll('.avisos:not(.avpts) .av').forEach(el=>el.addEventListener('click', e=>{ if(e.target.closest('.ahora')) return; irA('salir'); }));
   if($('#bcampo')) $('#bcampo').onclick=hojaSugerencia;
   $('#bsal').onclick=()=>irA('salir');
   pintarHoy(); pintarVelo();
@@ -2068,7 +2096,7 @@ function pintarMant(){
       </div>
       <select id="fm" aria-label="Filtrar por máquina"><option value="todas">Todas las máquinas</option>${maqs.map(x=>`<option value="${x.id}" ${x.id===filtroMaq?'selected':''}>${x.nombre}</option>`).join('')}</select>
     </div>
-    <div style="display:flex;justify-content:flex-end;margin:0 0 6px"><button class="tallerchip" id="btallerm">${I.tool}Taller</button></div>
+    <div style="display:flex;justify-content:flex-end;margin:0 0 6px"><button class="tallerchip" id="btallerm">${I.tool}Lista taller</button></div>
     <p class="pista">Arriba, lo del tractor y el apero enganchado, por horas que faltan. Desliza una línea a la derecha para marcarla como hecha, o tócala para ver el detalle. Lo del taller va junto en su tarjeta.</p>
     ${tarjetas}
     ${grupos.length ? grupos.map(g=>`${unaSola?'':`<h2 class="secc">${esc(g.titulo)}</h2>`}<div class="lista" style="margin-bottom:6px">${g.filas.map(filaHtml).join('')}</div>`).join('') : `<div class="lista"><div class="vacio" style="padding:16px">${tarjetas?'Nada más con este filtro.':'No hay mantenimientos con este filtro.'}</div></div>`}`;
@@ -2911,6 +2939,7 @@ setTimeout(()=>proponerCamposLuca(0), 2500);
 /* ---------- pantalla Campos ---------- */
 let campoFicha = null;
 function pintarCampos(){
+  if(puntosVista) return pintarPuntos();
   if(campoFicha) return pintarFichaCampo();
   const tot = S.campos.reduce((s,c)=>s+c.ha,0);
   const fila = c => {
@@ -2919,12 +2948,15 @@ function pintarCampos(){
     const u = ultimaCampo(c.id);
     return `<button class="maq" data-c="${c.id}"><span class="ico t">${I.parcela}</span><span><span class="n">${esc(c.nombre)}</span><br><span class="s">${fmtHa(c.ha)} ha · ${u ? (u.enCurso ? 'ahora' : hace(u.fin)) : 'nunca con la app'} · ${sub}</span></span></button>`;
   };
-  $('#vista').innerHTML = `<h2 class="secc" style="margin-top:6px">${S.campos.length} campos, ${fmtHa(tot)} ha</h2>
+  const nPts = itemsPuntos().length;
+  $('#vista').innerHTML = `<div class="acciones" style="margin-top:6px"><button id="bpts">${I.pin} Puntos de interés${nPts?` (${nPts})`:''}</button></div>
+    <h2 class="secc" style="margin-top:12px">${S.campos.length} campos, ${fmtHa(tot)} ha</h2>
     <section class="maquinas">${S.campos.map(fila).join('')}</section>
     <h2 class="secc">Lugares</h2>
     <section class="maquinas">${(S.lugares||[]).map(filaLugar).join('')}</section>
     <p class="nota">Nombres y superficies: Luca. Contornos: SIGPAC, Fondo Español de Garantía Agraria (FEGA), licencia CC BY 4.0; los de Soto gallipienzo, Soto Galli arriba, Cruce Gallipienzo y Carr. Javier pequeño son el dibujo de Luca. Pueblos de las ubicaciones aproximadas: © colaboradores de OpenStreetMap (ODbL).</p>`;
   document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{ campoFicha=b.dataset.c; history.pushState({s:'campos'},''); pintar(); });
+  $('#bpts').onclick=()=>abrirPuntos('todos');
 }
 function pintarFichaCampo(){
   const c = campo(campoFicha);
@@ -3027,9 +3059,10 @@ function nombrePantalla(){
   if(seccion==='maquinas' && maqFicha){ const x=tractor(maqFicha)||apero(maqFicha); return x ? `Ficha de ${x.nombre}` : 'Máquinas'; }
   if(seccion==='dias') return diasModo==='dia' ? 'Días (agenda de un día)' : 'Días (calendario)';
   if(seccion==='salir') return 'Antes de salir';
+  if(seccion==='campos' && puntosVista) return 'Puntos de interés';
   if(seccion==='campos' && campoFicha){ const c=campo(campoFicha); return c ? `Ficha del campo ${c.nombre}` : 'Campos'; }
   if(seccion==='notas') return notasOrigen;
-  const nombres = {inicio:'Inicio', mant:'Mantenimientos', gasoil:'Combustible', maquinas:'Máquinas', campos:'Campos', averias:'Averías', stats:'Estadísticas', notif:'Avisos'};
+  const nombres = {inicio:'Inicio', mant:'Mantenimientos', gasoil:'Combustible', maquinas:'Máquinas', campos:'Campos', averias:'Averías', stats:'Estadísticas', notif:'Taller'};
   return nombres[seccion] || seccion;
 }
 const pendientesNotas = () => S.notas.filter(n=>n.estado==='pendiente');
@@ -3239,7 +3272,7 @@ function pintarAvisos(){
   const fila = x => `<div class="avw"><button class="mov" data-m="${x.m.id}" style="align-items:center"><span class="dot ${x.e||'n'}"></span>${marcaM(x.m)?'<span class="mk" title="Según el manual ya tocaría">M</span>':''}<span class="fx"><span class="n">${esc(x.m.nombre)}${x.m.quien==='taller'?'<span class="tag">Taller</span>':''}</span><span class="s" style="font-size:13px;color:var(--text2)">${esc(nombreMaq(x.m.maq))}${x.porHoras?`, unos ${fmtDias(x.dias)} a tu ritmo`:''}${!x.e&&marcaM(x.m)?', manual: le tocaría ya':''}</span></span><span class="der">${textoMant(x.m)}</span></button><div class="ahw"><button class="ahora" data-ahora="${x.m.id}">Hecho ahora</button></div></div>`;
   const r = l.filter(x=>x.e==='r').length, y = l.filter(x=>x.e==='y').length;
   const adep = avisoDeposito();
-  $('#vista').innerHTML = `<h2 class="secc" style="margin-top:6px">${l.length ? [r?`${r} ${r===1?'pasado':'pasados'}`:'', y?`${y} a punto`:'', l.length-r-y?`${l.length-r-y} con M`:''].filter(Boolean).join(', ') : 'Avisos'}</h2>
+  $('#vista').innerHTML = `<h2 class="secc" style="margin-top:6px">${l.length ? [r?`${r} ${r===1?'pasado':'pasados'}`:'', y?`${y} a punto`:'', l.length-r-y?`${l.length-r-y} con M`:''].filter(Boolean).join(', ') : 'Taller'}</h2>
     ${botonTallerGrande()}
     ${adep ? `<div class="lista" style="margin-bottom:10px">${filaAvisoDeposito(adep)}</div>` : ''}
     <div class="lista">${l.length ? l.map(fila).join('') : '<div class="vacio" style="padding:16px">Todo al día en todas tus máquinas.</div>'}</div>
@@ -3460,6 +3493,13 @@ function ajGasoil(){
 
 /* ---------- novedades de la versión ---------- */
 const NOVEDADES = [
+  'Puntos de interés: nuevo botón «Poner punto» en Inicio. Estando en el sitio, eliges el tipo (piedra, corro de piedra u otro) y, si quieres, escribes una nota. Se guarda la posición del GPS.',
+  'En Campos, nuevo botón «Puntos de interés»: la lista se filtra por tipo, se ordena por fecha o por cercanía, cada punto abre Google Maps y se pueden seleccionar y eliminar uno o varios.',
+  'En Inicio sale un aviso por cada tipo de punto, encima de los de mantenimiento. Se pueden desactivar en la lista. Al pulsarlo se abre la lista ya filtrada. Los avisos de mantenimiento de Inicio ahora abren «Antes de salir».',
+  'Cuaderno: las notas se pueden georreferenciar (pulsación corta, un punto; mantenida, el contorno de una zona) y marcar «Para Luca». Las marcadas salen en «Datos para Luca» del día.',
+  'La pestaña Avisos se llama ahora Taller, y su botón Taller, Lista taller.'
+];
+const NOVEDADES_1428 = [
   'Datos para Luca: ahora sale un parte por cada labor (campo y apero). Cada uno lleva su superficie, sin duplicarla, y el gasoil repartido por las horas de cada apero.',
   'Datos para Luca: el precio del gasoil sale con tres decimales (1,555 €/L y no 1,6).',
   'Datos para Luca: el remolque ya no saca parte, porque es solo transporte.'
@@ -4852,7 +4892,7 @@ function pintarCuaderno(){
     <div class="acciones" style="margin-top:8px"><button id="nn">Nueva nota</button>${enRaiz?'<button id="nc">Nueva carpeta</button>':''}</div>
     <div class="lista" style="margin-top:10px">
       ${carpetas.map(c=>`<button class="fila cuadf" data-c="${c.id}"><span class="cuadi">${I.parcela.replace('<svg','<svg width="20" height="20"')}</span><span class="cuadt"><span class="n">${esc(c.nombre)}</span><br><span class="s">${C.notas.filter(n=>n.carpeta===c.id).length} notas</span></span></button>`).join('')}
-      ${notas.map(n=>`<button class="fila cuadf" data-n="${n.id}"><span class="cuadt"><span class="n">${esc(n.titulo||'Sin título')}</span><br><span class="s">${esc((n.texto||'').split('\n')[0].slice(0,70))}</span><br><span class="s">${fechaCorta(n.mod)}${q&&n.carpeta?' · '+esc(nombreCarp(n.carpeta)||''):''}</span></span></button>`).join('')}
+      ${notas.map(n=>`<button class="fila cuadf" data-n="${n.id}"><span class="cuadt"><span class="n">${esc(n.titulo||'Sin título')}</span><br><span class="s">${esc((n.texto||'').split('\n')[0].slice(0,70))}</span><br><span class="s">${fechaCorta(n.mod)}${q&&n.carpeta?' · '+esc(nombreCarp(n.carpeta)||''):''}${n.geo?' · con posición':''}${n.luca?' · Para Luca':''}</span></span></button>`).join('')}
       ${!carpetas.length&&!notas.length ? `<div class="vacio" style="padding:16px">${q?'No hay nada que coincida.':carpeta?'Esta carpeta está vacía.':'Todavía no hay nada. Crea la primera nota.'}</div>`:''}
     </div>
     <p class="pista">Pulsación larga sobre una nota o carpeta para moverla, renombrarla o borrarla.</p>`;
@@ -4862,23 +4902,6 @@ function pintarCuaderno(){
   if($('#nc')) $('#nc').onclick=()=>hojaCarpeta(null);
   document.querySelectorAll('[data-c]').forEach(b=>pulsacionLarga(b, ()=>{ cuadCarpeta=b.dataset.c; cuadBuscar=''; pintar(); }, ()=>hojaAccionesCarpeta(b.dataset.c)));
   document.querySelectorAll('[data-n]').forEach(b=>pulsacionLarga(b, ()=>hojaNotaCuad(b.dataset.n), ()=>hojaAccionesNotaCuad(b.dataset.n)));
-}
-function hojaNotaCuad(id){
-  const n = id ? S.cuaderno.notas.find(x=>x.id===id) : null;
-  abrirHoja(`<h3>${n?'Nota':'Nueva nota'}</h3>
-    <label class="f" for="ct">Título</label><input id="ct" value="${esc(n?n.titulo:'')}" autocomplete="off">
-    <label class="f" for="cx">Texto</label><textarea id="cx" rows="8">${esc(n?n.texto:'')}</textarea>
-    <div class="err" id="err"></div>
-    <div class="acciones"><button id="no">Cancelar</button><button class="ok" id="si">Guardar</button></div>`,()=>{
-      $('#no').onclick=()=>cerrarHoja();
-      $('#si').onclick=()=>{
-        const t=$('#ct').value.trim(), x=$('#cx').value.trim();
-        if(!t && !x){ $('#err').textContent='Escribe algo antes de guardar.'; return; }
-        if(n){ n.titulo=t; n.texto=x; n.mod=Date.now(); }
-        else S.cuaderno.notas.push({id:nuevoId('q'), carpeta:cuadCarpeta||null, titulo:t, texto:x, fecha:Date.now(), mod:Date.now()});
-        guardar(); cerrarHoja(); pintar(); toast('Nota guardada');
-      };
-  });
 }
 function hojaAccionesNotaCuad(id){
   const n = S.cuaderno.notas.find(x=>x.id===id); if(!n) return;
@@ -4973,7 +4996,7 @@ function filaAveriaCorta(a){
   const ar = a.arreglada || {};
   return `<button class="mov" data-av="${a.id}" style="align-items:center;padding:9px 14px"><span class="fx"><span class="n" style="font-weight:400">${esc(a.titulo)}</span></span><span class="der">${esc(nombreMaq(a.maq))}, ${ar.fecha?fechaCorta(ar.fecha):''}</span></button>`;
 }
-const botonTallerGrande = () => `<button class="tallerbig" id="btaller">${I.tool}Taller</button>`;
+const botonTallerGrande = () => `<button class="tallerbig" id="btaller">${I.tool}Lista taller</button>`;
 function maqParaTaller(){
   if(filtroAv!=='todas' && maqExiste(filtroAv)) return filtroAv;
   return S.sel.tractor && tractor(S.sel.tractor) ? S.sel.tractor : (S.tractores[0]||{}).id;
@@ -5284,16 +5307,18 @@ function partesLuca(d0){
   }).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es') || a.apero.localeCompare(b.apero,'es'));
 }
 function hojaLuca(d0){
-  const ps = partesLuca(d0);
+  const ps = partesLuca(d0), ns = notasLuca(d0);
   const tit = new Date(d0).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
   abrirHoja(`<h3>Datos para Luca</h3><p>${esc(tit)}. Un parte por labor (campo y apero). Sin carretera, parado ni horas de máquina.</p>
-    ${ps.length ? ps.map((p,i)=>`<div class="parteluca"><pre>${esc(p.texto)}</pre>${p.sinLabor?'<p class="nota" style="margin:0 0 6px">Hay un apero sin labor asignada: complétala a mano en Luca.</p>':''}<div class="acciones" style="margin-top:6px"><button data-cp="${i}">Copiar este parte</button></div></div>`).join('') : '<div class="vacio">Este día no hay trabajo en campos conocidos.</div>'}
+    ${ps.length ? ps.map((p,i)=>`<div class="parteluca"><pre>${esc(p.texto)}</pre>${p.sinLabor?'<p class="nota" style="margin:0 0 6px">Hay un apero sin labor asignada: complétala a mano en Luca.</p>':''}<div class="acciones" style="margin-top:6px"><button data-cp="${i}">Copiar este parte</button></div></div>`).join('') : (ns.length ? '' : '<div class="vacio">Este día no hay trabajo en campos conocidos.</div>')}
+    ${ns.length ? `<h2 class="secc">Notas para Luca</h2>${ns.map((p,i)=>`<div class="parteluca"><pre>${esc(p.texto)}</pre><div class="acciones" style="margin-top:6px"><button data-cn="${i}">Copiar esta nota</button></div></div>`).join('')}` : ''}
     <div class="err" id="err"></div>
-    <div class="acciones"><button id="no">Cerrar</button>${ps.length>1?'<button class="ok" id="todo">Copiar todos</button>':''}</div>`,()=>{
+    <div class="acciones"><button id="no">Cerrar</button>${ps.length+ns.length>1?'<button class="ok" id="todo">Copiar todos</button>':''}</div>`,()=>{
       $('#no').onclick=()=>cerrarHoja();
       const copiar = async txt => { try{ await navigator.clipboard.writeText(txt); toast('Copiado'); }catch(e){ $('#err').textContent='No se ha podido copiar. Mantén pulsado el texto para seleccionarlo.'; } };
       $('#hoja').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>copiar(ps[+b.dataset.cp].texto));
-      if($('#todo')) $('#todo').onclick=()=>copiar(ps.map(p=>p.texto).join('\n\n'));
+      $('#hoja').querySelectorAll('[data-cn]').forEach(b=>b.onclick=()=>copiar(ns[+b.dataset.cn].texto));
+      if($('#todo')) $('#todo').onclick=()=>copiar([...ps,...ns].map(p=>p.texto).join('\n\n'));
   });
 }
 
@@ -5329,6 +5354,295 @@ function pijadicaComb(){
   $('#vista').insertAdjacentHTML('afterbegin', `<p class="precio">Esta semana: <b>${fmtH(r.lh)} L/h</b> (${fmtH(r.L)} L en ${fmtH(r.hs)} h de motor, entre tus lecturas del depósito)</p>`);
 }
 
+/* ============ 1.4.2.9: puntos de interés y notas georreferenciadas ============
+   Puntos (piedras, corros...) se marcan en el sitio con el GPS (S.puntos). Las notas del Cuaderno pueden llevar
+   posición (n.geo: un punto o el contorno de una zona) y la marca "Para Luca" (n.luca).
+   En la lista de Campos salen los dos; en Inicio, un aviso por tipo (S.tiposPunto[].aviso). */
+const tipoPunto = id => (S.tiposPunto||[]).find(t=>t.id===id);
+const nombreTipoPunto = id => { const t = tipoPunto(id); return t ? t.nombre : 'Sin tipo'; };
+let puntosTipo = 'todos', puntosOrden = 'fecha', puntosSel = null, puntosPos = null, puntosBuscando = false;
+
+/* centro de una posición de nota: el punto, o la media de los vértices de la zona */
+function geoCentro(g){
+  if(!g) return null;
+  if(g.zona){
+    if(!g.pts || !g.pts.length) return null;
+    let a = 0, o = 0; g.pts.forEach(([la,lo])=>{ a += la; o += lo; });
+    return {lat:+(a/g.pts.length).toFixed(6), lon:+(o/g.pts.length).toFixed(6)};
+  }
+  return g.lat!=null && g.lon!=null ? {lat:g.lat, lon:g.lon} : null;
+}
+/* superficie en hectáreas de un contorno [[lat,lon],...] (plano local, vale para zonas pequeñas) */
+function areaHa(pts){
+  if(!pts || pts.length<3) return 0;
+  const la0 = pts[0][0], lo0 = pts[0][1], r = Math.PI/180, kx = 6371000*Math.cos(la0*r)*r, ky = 6371000*r;
+  const q = pts.map(([la,lo])=>[(lo-lo0)*kx, (la-la0)*ky]);
+  let s = 0;
+  for(let i=0, j=q.length-1; i<q.length; j=i++) s += q[j][0]*q[i][1] - q[i][0]*q[j][1];
+  return Math.abs(s)/2/10000;
+}
+/* todo lo que sale en la lista: los puntos y las notas del Cuaderno con posición */
+function itemsPuntos(){
+  const l = [];
+  (S.puntos||[]).forEach(p=>l.push({k:'p', id:p.id, tipo:p.tipo, titulo:nombreTipoPunto(p.tipo), texto:p.nota||'', pos:{lat:p.lat, lon:p.lon}, t:p.t||0, prec:p.prec}));
+  ((S.cuaderno && S.cuaderno.notas) || []).forEach(n=>{
+    const c = n.geo && geoCentro(n.geo); if(!c) return;
+    l.push({k:'n', id:n.id, tipo:n.geo.zona?'zona':'nota', titulo:n.geo.nombre||n.titulo||'Sin título', texto:n.texto||'', pos:c, t:n.geo.t||n.mod||0, ha:n.geo.zona?areaHa(n.geo.pts):0});
+  });
+  return l;
+}
+
+/* ---- lectura del GPS: sigue leyendo y se queda con la más precisa (no depende del ajuste "Guardar la posición") ---- */
+function vigilarPosicion(alLeer, alFallar){
+  if(!navigator.geolocation){ alFallar('nogps'); return null; }
+  try{
+    return navigator.geolocation.watchPosition(
+      p=>alLeer({lat:+p.coords.latitude.toFixed(6), lon:+p.coords.longitude.toFixed(6), prec:Math.round(p.coords.accuracy||0), t:Date.now()}),
+      e=>alFallar(e && e.code===1 ? 'permiso' : 'nogps'),
+      {enableHighAccuracy:true, timeout:20000, maximumAge:0});
+  }catch(e){ alFallar('nogps'); return null; }
+}
+const pararVigilar = id => { if(id!=null){ try{ navigator.geolocation.clearWatch(id); }catch(e){} } };
+const textoSinGps = m => m==='permiso' ? 'La app no tiene permiso de ubicación: dáselo en los ajustes del móvil.' : 'No encuentro el GPS. Sigo buscando…';
+
+/* ---- poner un punto (botón de Inicio y de la lista) ---- */
+function hojaPunto(){
+  let mejor = null, wid = null;
+  const parar = () => { pararVigilar(wid); wid = null; };
+  const tipos = (S.tiposPunto||[]).filter(t=>!t.res);
+  abrirHoja(`<h3>Poner punto</h3>
+    <p class="nota" id="ptgps" style="margin-top:0">Buscando tu posición…</p>
+    <label class="f" for="ptt">Tipo</label>
+    <select id="ptt">${tipos.map(t=>`<option value="${t.id}">${esc(t.nombre)}</option>`).join('')}<option value="__otro">Otro…</option></select>
+    <div id="ptotro" hidden><label class="f" for="pto">Nombre del tipo nuevo</label><input id="pto" autocomplete="off"></div>
+    <div class="acciones" style="margin-top:12px"><button id="ptn">Añadir nota</button></div>
+    <div id="ptnb" hidden><label class="f" for="ptx">Nota</label><textarea id="ptx" rows="4"></textarea></div>
+    <div class="err" id="err"></div>
+    <div class="acciones"><button id="no">Cancelar</button><button class="ok" id="si" disabled>Guardar</button></div>`, ()=>{
+      $('#no').onclick = ()=>{ parar(); cerrarHoja(); };
+      $('#ptt').onchange = e=>{ $('#ptotro').hidden = e.target.value!=='__otro'; if(e.target.value==='__otro') $('#pto').focus(); };
+      $('#ptn').onclick = ()=>{ const b = $('#ptnb'); b.hidden = !b.hidden; if(!b.hidden) $('#ptx').focus(); };
+      wid = vigilarPosicion(p=>{
+        if(!$('#ptgps')){ parar(); return; }
+        if(!mejor || p.prec <= mejor.prec) mejor = p;
+        $('#ptgps').textContent = `Posición lista, precisión de unos ${mejor.prec} m.`;
+        $('#si').disabled = false; $('#err').textContent = '';
+      }, m=>{
+        if(!$('#ptgps')){ parar(); return; }
+        if(!mejor){ $('#ptgps').textContent = textoSinGps(m); }
+      });
+      $('#si').onclick = ()=>{
+        if(!mejor){ $('#err').textContent = 'Todavía no tengo tu posición.'; return; }
+        let tipo = $('#ptt').value;
+        if(tipo==='__otro'){
+          const nom = $('#pto').value.trim();
+          if(!nom){ $('#err').textContent = 'Escribe el nombre del tipo.'; return; }
+          const ya = S.tiposPunto.find(t=>norm(t.nombre)===norm(nom));
+          if(ya) tipo = ya.id;
+          else { tipo = nuevoId('t'); S.tiposPunto.push({id:tipo, nombre:nom, aviso:true}); }
+        }
+        S.puntos.push({id:nuevoId('pt'), tipo, nota:$('#ptx').value.trim(), lat:mejor.lat, lon:mejor.lon, prec:mejor.prec, t:mejor.t});
+        guardar(); parar(); cerrarHoja(); pintar(); toast('Punto guardado');
+      };
+  });
+}
+
+/* ---- avisos en Inicio: uno por tipo, encima de los de mantenimiento ---- */
+function avisosPuntosHtml(){
+  const its = itemsPuntos();
+  const filas = (S.tiposPunto||[]).filter(t=>t.aviso).map(t=>({t, n:its.filter(i=>i.tipo===t.id).length})).filter(x=>x.n>0);
+  if(!filas.length) return '';
+  return `<section class="avisos avpts" aria-label="Puntos de interés">${filas.map(({t,n})=>`<button class="avp" data-pt="${t.id}"><span class="dot p" aria-hidden="true"></span><span class="avn">${esc(t.nombre)}</span><span class="q">${n} ${n===1?'punto':'puntos'}</span></button>`).join('')}</section>`;
+}
+/* abre la lista de Campos ya filtrada por tipo */
+function abrirPuntos(tipo){
+  puntosTipo = tipo || 'todos'; puntosSel = null; puntosPos = null;
+  if(seccion==='campos'){ campoFicha = null; puntosVista = true; history.pushState({s:'campos'},''); pintar(); return; }
+  puntosEntrar = true; irA('campos');
+}
+
+/* ---- la lista (dentro de Campos) ---- */
+function buscarPosPuntos(){
+  if(puntosBuscando) return;
+  puntosBuscando = true;
+  const fin = (p, m) => {
+    puntosBuscando = false;
+    if(p) puntosPos = p; else { puntosOrden = 'fecha'; toast(m==='permiso' ? 'Sin permiso de ubicación' : 'No encuentro el GPS'); }
+    if(seccion==='campos' && puntosVista && !hojaAbierta) pintar();
+  };
+  if(!navigator.geolocation) return fin(null, 'nogps');
+  try{ navigator.geolocation.getCurrentPosition(p=>fin({lat:p.coords.latitude, lon:p.coords.longitude}), e=>fin(null, e && e.code===1 ? 'permiso' : 'nogps'), {enableHighAccuracy:true, timeout:15000, maximumAge:20000}); }
+  catch(e){ fin(null, 'nogps'); }
+}
+function pintarPuntos(){
+  const todos = itemsPuntos();
+  const cuenta = id => todos.filter(i=>i.tipo===id).length;
+  const tipos = (S.tiposPunto||[]).filter(t=>!t.res || cuenta(t.id)>0);
+  if(puntosTipo!=='todos' && !tipos.some(t=>t.id===puntosTipo)) puntosTipo = 'todos';
+  const l = todos.filter(i=>puntosTipo==='todos' || i.tipo===puntosTipo);
+  if(puntosOrden==='cerca' && !puntosPos) buscarPosPuntos();
+  const cerca = puntosOrden==='cerca' && puntosPos;
+  l.sort(cerca ? (a,b)=>metros(puntosPos,a.pos)-metros(puntosPos,b.pos) : (a,b)=>b.t-a.t);
+  const clave = i => i.k+':'+i.id;
+  const fila = i => {
+    const sel = puntosSel && puntosSel.has(clave(i));
+    const d = puntosPos ? fmtDist(metros(puntosPos, i.pos)) : '';
+    const sub = [i.k==='n' ? (i.tipo==='zona'?'Zona':'Nota')+' del Cuaderno' : '', i.t ? fecha(i.t) : '', i.ha ? fmtHa(i.ha)+' ha' : '', d].filter(Boolean).join(' · ');
+    return `<button class="fila cuadf ptf ${sel?'sel':''}" data-pk="${esc(clave(i))}"><span class="cuadt"><span class="n">${puntosSel?`<span class="sqr ${sel?'on':''}" aria-hidden="true"></span>`:''}${esc(i.titulo)}</span>${i.texto?`<br><span class="s">${esc(i.texto.split('\n')[0].slice(0,80))}</span>`:''}<br><span class="s">${esc(sub)}</span></span></button>`;
+  };
+  const nSel = puntosSel ? puntosSel.size : 0;
+  $('#vista').innerHTML = `<div class="mes"><button class="flecha" id="vb" aria-label="Volver a Campos">${FL.izq}</button><h2>Puntos de interés</h2><span style="width:44px"></span></div>
+    <div class="filtros">
+      <select id="pft" aria-label="Filtrar por tipo"><option value="todos">Todos los tipos (${todos.length})</option>${tipos.map(t=>`<option value="${t.id}" ${t.id===puntosTipo?'selected':''}>${esc(t.nombre)} (${cuenta(t.id)})</option>`).join('')}</select>
+      <div class="seg" id="pfo"><button data-o="fecha" class="${puntosOrden==='fecha'?'sel':''}">Por fecha</button><button data-o="cerca" class="${puntosOrden==='cerca'?'sel':''}">Por cercanía</button></div>
+    </div>
+    ${puntosOrden==='cerca' && !puntosPos ? '<p class="nota">Buscando tu posición…</p>' : ''}
+    ${puntosSel
+      ? `<div class="acciones" style="margin-top:8px"><button id="pcan">Cancelar</button><button id="ptod">Todos</button><button class="peligro" id="pdel" ${nSel?'':'disabled'}>Eliminar (${nSel})</button></div>`
+      : `<div class="acciones" style="margin-top:8px"><button id="pnp">${I.pin} Poner punto aquí</button><button id="psl" ${l.length?'':'disabled'}>Seleccionar</button></div>`}
+    <div class="lista" style="margin-top:10px">${l.length ? l.map(fila).join('') : `<div class="vacio" style="padding:16px">${todos.length?'No hay puntos de este tipo.':'Todavía no hay puntos. Pulsa «Poner punto» en Inicio, estando en el sitio.'}</div>`}</div>
+    <details class="ptav"><summary>Avisos en Inicio</summary>
+      <p class="nota" style="margin-top:6px">Si desactivas un tipo, deja de salir en Inicio. Los puntos no se borran.</p>
+      ${(S.tiposPunto||[]).filter(t=>!t.res || cuenta(t.id)>0).map(t=>`<label class="chk"><input type="checkbox" data-ta="${t.id}" ${t.aviso?'checked':''}><span>${esc(t.nombre)} <span class="s">(${cuenta(t.id)})</span></span></label>`).join('')}
+    </details>
+    <p class="pista">Toca un punto para verlo en Google Maps. Pulsación larga para seleccionarlo y eliminarlo.</p>`;
+  $('#vb').onclick = ()=>history.back();
+  $('#pft').onchange = e=>{ puntosTipo = e.target.value; puntosSel = null; pintarPuntos(); };
+  $('#pfo').querySelectorAll('button').forEach(b=>b.onclick=()=>{ puntosOrden = b.dataset.o; if(puntosOrden==='cerca') puntosPos = null; pintarPuntos(); });
+  document.querySelectorAll('[data-ta]').forEach(c=>c.onchange=()=>{ const t = tipoPunto(c.dataset.ta); if(t){ t.aviso = c.checked; guardar(); } });
+  if($('#pnp')) $('#pnp').onclick = hojaPunto;
+  if($('#psl')) $('#psl').onclick = ()=>{ puntosSel = new Set(); pintarPuntos(); };
+  if($('#pcan')) $('#pcan').onclick = ()=>{ puntosSel = null; pintarPuntos(); };
+  if($('#ptod')) $('#ptod').onclick = ()=>{ puntosSel = new Set(l.map(clave)); pintarPuntos(); };
+  if($('#pdel')) $('#pdel').onclick = ()=>hojaEliminarPuntos(l.filter(i=>puntosSel.has(clave(i))));
+  const alternar = k => { if(puntosSel.has(k)) puntosSel.delete(k); else puntosSel.add(k); pintarPuntos(); };
+  document.querySelectorAll('[data-pk]').forEach(b=>{
+    const i = l.find(x=>clave(x)===b.dataset.pk);
+    pulsacionLarga(b,
+      ()=>{ if(puntosSel) alternar(b.dataset.pk); else window.open(mapa(i.pos), '_blank', 'noopener'); },
+      ()=>{ if(!puntosSel) puntosSel = new Set([b.dataset.pk]); else { alternar(b.dataset.pk); return; } pintarPuntos(); });
+  });
+}
+function hojaEliminarPuntos(sel){
+  if(!sel.length) return;
+  const nn = sel.filter(i=>i.k==='n').length;
+  abrirHoja(`<h3>¿Eliminar ${sel.length===1?'este punto':sel.length+' puntos'}?</h3>
+    <p>${sel.slice(0,4).map(i=>esc(i.titulo)).join(', ')}${sel.length>4?'…':''}</p>
+    ${nn?`<p>${nn===1?'Una de ellas es una nota':'Algunas son notas'} del Cuaderno: de esas solo se quita la posición, la nota se queda.</p>`:''}
+    <p>No se puede deshacer.</p>
+    <div class="acciones"><button id="no2">Cancelar</button><button class="peligro" id="si2">Eliminar</button></div>`, ()=>{
+      $('#no2').onclick = ()=>cerrarHoja();
+      $('#si2').onclick = ()=>{
+        const ids = new Set(sel.filter(i=>i.k==='p').map(i=>i.id));
+        S.puntos = S.puntos.filter(p=>!ids.has(p.id));
+        const idn = new Set(sel.filter(i=>i.k==='n').map(i=>i.id));
+        S.cuaderno.notas.forEach(n=>{ if(idn.has(n.id)) delete n.geo; });
+        puntosSel = null; guardar(); cerrarHoja(); pintar(); toast('Eliminado');
+      };
+  });
+}
+
+/* ---- notas del Cuaderno: georreferenciar (pulsación corta: un punto; larga: el contorno de una zona) y "Para Luca" ---- */
+function hojaNotaCuad(id){
+  const n = id ? S.cuaderno.notas.find(x=>x.id===id) : null;
+  let geo = n && n.geo ? JSON.parse(JSON.stringify(n.geo)) : null, wid = null, graba = null, mejor = null, fase = 'reposo';
+  const parar = () => { pararVigilar(wid); wid = null; if(graba){ graba = null; if(!S.seguirme) soltarWake(); } };
+  abrirHoja(`<h3>${n?'Nota':'Nueva nota'}</h3>
+    <label class="f" for="ct">Título</label><input id="ct" value="${esc(n?n.titulo:'')}" autocomplete="off">
+    <label class="f" for="cx">Texto</label><textarea id="cx" rows="8">${esc(n?n.texto:'')}</textarea>
+    <div id="cgb" class="geobox"></div>
+    <label class="chk"><input type="checkbox" id="cluca" ${n&&n.luca?'checked':''}><span>Para Luca</span></label>
+    <div class="err" id="err"></div>
+    <div class="acciones"><button id="no">Cancelar</button><button class="ok" id="si">Guardar</button></div>`,()=>{
+      const resumenGeo = () => !geo ? '' : geo.zona ? `Zona de ${geo.pts.length} puntos, ${fmtHa(areaHa(geo.pts))} ha${geo.nombre?` · ${esc(geo.nombre)}`:''}` : `Punto${geo.prec?`, precisión de unos ${geo.prec} m`:''}${geo.nombre?` · ${esc(geo.nombre)}`:''}`;
+      const pintarGeo = () => {
+        const box = $('#cgb'); if(!box) return;
+        if(fase==='reposo'){
+          box.innerHTML = `<p class="nota" style="margin:10px 0 4px">${geo ? 'Con posición: '+resumenGeo() : 'Sin posición. Pulsación corta: un punto. Mantén pulsado: marcar una zona dando la vuelta.'}</p>
+            <div class="acciones" style="margin-top:6px"><button id="cgeo">${geo?'Cambiar posición':'Georreferenciar'}</button>${geo?'<button id="cqui">Quitar posición</button>':''}</div>`;
+          pulsacionLarga($('#cgeo'), ()=>empezarPunto(), ()=>empezarZona());
+          if($('#cqui')) $('#cqui').onclick = ()=>{ geo = null; pintarGeo(); };
+        } else if(fase==='punto'){
+          box.innerHTML = `<p class="nota" id="cgst" style="margin:10px 0 4px">Buscando tu posición…</p>
+            <label class="f" for="cgn">Nombre del sitio (opcional)</label><input id="cgn" autocomplete="off" value="${esc(geo&&geo.nombre?geo.nombre:'')}">
+            <div class="acciones" style="margin-top:6px"><button id="cgc">Cancelar</button><button class="ok" id="cgu" disabled>Usar esta posición</button></div>`;
+          $('#cgc').onclick = ()=>{ parar(); fase = 'reposo'; pintarGeo(); };
+          $('#cgu').onclick = ()=>{ if(!mejor) return; const nom = $('#cgn').value.trim(); parar(); geo = {lat:mejor.lat, lon:mejor.lon, prec:mejor.prec, t:mejor.t}; if(nom) geo.nombre = nom; fase = 'reposo'; pintarGeo(); };
+        } else {
+          box.innerHTML = `<p class="nota" id="cgst" style="margin:10px 0 4px">Da la vuelta a la zona. Puntos: 0</p>
+            <label class="f" for="cgn">Nombre de la zona (opcional)</label><input id="cgn" autocomplete="off" value="${esc(geo&&geo.nombre?geo.nombre:'')}">
+            <div class="acciones" style="margin-top:6px"><button id="cgc">Cancelar</button><button class="ok" id="cgu">Terminar</button></div>`;
+          $('#cgc').onclick = ()=>{ parar(); fase = 'reposo'; pintarGeo(); };
+          $('#cgu').onclick = ()=>{
+            if(!graba || graba.pts.length<3){ $('#err').textContent = 'Hacen falta al menos 3 puntos: da la vuelta a la zona.'; return; }
+            const nom = $('#cgn').value.trim(), pts = graba.pts; parar();
+            geo = {zona:true, pts, t:Date.now()}; if(nom) geo.nombre = nom; fase = 'reposo'; $('#err').textContent = ''; pintarGeo();
+          };
+        }
+      };
+      const empezarPunto = () => {
+        parar(); mejor = null; fase = 'punto'; pintarGeo();
+        wid = vigilarPosicion(p=>{
+          if(!$('#cgst')){ parar(); return; }
+          if(!mejor || p.prec <= mejor.prec) mejor = p;
+          $('#cgst').textContent = `Posición lista, precisión de unos ${mejor.prec} m.`; $('#cgu').disabled = false;
+        }, m=>{ if(!$('#cgst')){ parar(); return; } if(!mejor) $('#cgst').textContent = textoSinGps(m); });
+      };
+      const empezarZona = () => {
+        parar(); graba = {pts:[]}; fase = 'zona'; pintarGeo(); pedirWake();
+        wid = vigilarPosicion(p=>{
+          if(!$('#cgst')){ parar(); return; }
+          if(p.prec > 30){ $('#cgst').textContent = `Señal floja (unos ${p.prec} m). Puntos: ${graba.pts.length}`; return; }
+          const u = graba.pts[graba.pts.length-1];
+          if(!u || metros({lat:u[0], lon:u[1]}, p) >= 5) graba.pts.push([p.lat, p.lon]);
+          $('#cgst').textContent = `Da la vuelta a la zona. Puntos: ${graba.pts.length}`;
+        }, m=>{ if(!$('#cgst')){ parar(); return; } $('#cgst').textContent = textoSinGps(m); });
+      };
+      pintarGeo();
+      $('#no').onclick=()=>{ parar(); cerrarHoja(); };
+      $('#si').onclick=()=>{
+        if(fase!=='reposo'){ $('#err').textContent = 'Termina o cancela primero la posición.'; return; }
+        const t=$('#ct').value.trim(), x=$('#cx').value.trim();
+        if(!t && !x && !(geo && geo.nombre)){ $('#err').textContent='Escribe algo antes de guardar.'; return; }
+        const luca = $('#cluca').checked;
+        if(n){ n.titulo=t; n.texto=x; n.mod=Date.now(); if(geo) n.geo=geo; else delete n.geo; if(luca) n.luca=true; else delete n.luca; }
+        else { const nueva = {id:nuevoId('q'), carpeta:cuadCarpeta||null, titulo:t, texto:x, fecha:Date.now(), mod:Date.now()}; if(geo) nueva.geo=geo; if(luca) nueva.luca=true; S.cuaderno.notas.push(nueva); }
+        parar(); guardar(); cerrarHoja(); pintar(); toast('Nota guardada');
+      };
+  });
+}
+
+/* ---- notas marcadas "Para Luca": entran en "Datos para Luca" del día en que se escribieron (o se georreferenciaron) ---- */
+function campoSugerido(g){
+  if(!g) return 'Campo: sin posición (se indica al volcar)';
+  if(!g.zona){
+    const p = {lat:g.lat, lon:g.lon}, cid = campoEn(p);
+    if(cid) return `Campo: ${nombreCampo(cid)} (por la posición)`;
+    let mejor = null;
+    (S.campos||[]).forEach(c=>{ const d = distCampo(p, c); if(!mejor || d < mejor.d) mejor = {c, d}; });
+    if(mejor && mejor.d <= 50) return `Campo: ${mejor.c.nombre} (a ${Math.round(mejor.d)} m: margen del GPS)`;
+    return 'Campo: ninguno cerca (se decide al volcar)';
+  }
+  const pts = g.pts.map(([la,lo])=>({lat:la, lon:lo})), anillo = g.pts.map(([la,lo])=>[lo,la]);
+  const tocan = (S.campos||[]).filter(c=>{
+    if(pts.some(p=>c.recintos.some(k=>dentroRecinto(p,k)))) return true;
+    const ct = centroCampo(c); return !!ct && dentroAnillo(ct.lon, ct.lat, anillo);
+  });
+  return tocan.length ? `Campos que toca la zona (sugerido): ${tocan.map(c=>c.nombre).join(', ')}` : 'Campos: ninguno claro (se decide al volcar)';
+}
+function notasLuca(d0){
+  const d1 = sumarDias(d0,1);
+  return ((S.cuaderno && S.cuaderno.notas) || []).filter(n=>n.luca).filter(n=>{ const r = (n.geo && n.geo.t) || n.mod || n.fecha || 0; return r>=d0 && r<d1; })
+    .sort((a,b)=>(a.mod||0)-(b.mod||0)).map(n=>{
+      const l = [`Nota: ${n.titulo || 'Sin título'}`];
+      if(n.texto) l.push(n.texto);
+      l.push(campoSugerido(n.geo));
+      if(n.geo && n.geo.zona) l.push(`Zona de ${fmtHa(areaHa(n.geo.pts))} ha${n.geo.nombre?` (${n.geo.nombre})`:''}`);
+      else if(n.geo && n.geo.nombre) l.push(`Sitio: ${n.geo.nombre}`);
+      return {id:n.id, texto:l.join('\n')};
+    });
+}
+
 window.addEventListener('popstate', e=>{
   if(ignorarPop){ ignorarPop=false; return; }
   if(hojaAbierta){ cerrarHoja(true); return; }
@@ -5336,6 +5650,7 @@ window.addEventListener('popstate', e=>{
   const s = (e.state && e.state.s) || 'inicio';
   if(s==='dias' && seccion==='dias' && diasModo==='dia'){ diasModo='cal'; pintar(); return; }
   if(s==='maquinas' && seccion==='maquinas' && maqFicha){ maqFicha=null; pintar(); return; }
+  if(s==='campos' && seccion==='campos' && puntosVista){ puntosVista=false; puntosSel=null; pintar(); return; }
   if(s==='campos' && seccion==='campos' && campoFicha){ campoFicha=null; pintar(); return; }
   if(s!==seccion){ seccion=s; if(s!=='dias') diasModo='cal'; pintar(); }
 });
