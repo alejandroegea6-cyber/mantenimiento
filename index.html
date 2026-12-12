@@ -318,6 +318,16 @@ button.mov{cursor:pointer}
 .burbuja{align-self:flex-end;max-width:88%;background:var(--campo-bg);color:var(--text);border:0;border-radius:16px 16px 4px 16px;padding:10px 12px;text-align:left;font:inherit;cursor:pointer;white-space:pre-line}
 .burbuja.hecha{background:var(--card);border:1px solid var(--line);color:var(--text2)}
 .burbuja .meta{display:block;font-size:12px;color:var(--text2);margin-top:6px;white-space:normal}
+.cmp{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:8px}
+.cmp.ok{border-color:var(--campo)} .cmp.falla{border-color:var(--stop)}
+.cmpt{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+.cmpt .cn{flex:none;min-width:26px;height:26px;border-radius:13px;background:var(--campo-bg);color:var(--campo);display:grid;place-items:center;font-size:13px;font-weight:500}
+.cmpt .meta{display:block;font-size:12px;color:var(--text2);margin-top:2px}
+.cmpn{font-size:14px;margin:8px 0 0 36px;color:var(--stop)}
+.cmp .seg{margin:10px 0 0}
+.cmp .seg button.f.sel{background:var(--stop);border-color:var(--stop);color:#fff}
+.cmp .seg button.s.sel{background:var(--line);border-color:var(--line);color:var(--text)}
+.cmpres{display:flex;gap:8px;margin:6px 0 4px;font-size:13px;color:var(--text2);flex-wrap:wrap}
 .redactar{position:sticky;bottom:72px;background:var(--bg);padding:10px 0 4px;margin-top:12px}
 .redactar .fila2{display:flex;gap:8px;align-items:flex-end}
 .redactar textarea{flex:1;min-height:48px}
@@ -586,7 +596,7 @@ const SECCIONES = [
 
 const H = 3600000;
 const CLAVE = 'mant-app-v1';
-const VERSION_APP = '1.4.2.9';
+const VERSION_APP = '1.4.3';
 
 function estadoInicial(){
   return {
@@ -623,6 +633,7 @@ if(!S.cuaderno) S.cuaderno = {carpetas:[], notas:[]};
 if(!S.cuaderno.carpetas) S.cuaderno.carpetas = [];
 if(!S.cuaderno.notas) S.cuaderno.notas = [];
 if(S.notaSig==null) S.notaSig = 1;
+if(!S.comp) S.comp = {};
 if(!S.codigos) S.codigos = [];
 if(!S.usoAperos) S.usoAperos = {};
 if(S.engancheH==null) S.engancheH = 30;
@@ -3054,7 +3065,7 @@ function repostarEnBajera(cambiar){
 }
 
 /* ---------- notas de uso ---------- */
-let notasOrigen = 'Inicio', notasFiltro = 'pendientes';
+let notasOrigen = 'Inicio', notasFiltro = 'pendientes', notasPest = 'notas';
 function nombrePantalla(){
   if(seccion==='maquinas' && maqFicha){ const x=tractor(maqFicha)||apero(maqFicha); return x ? `Ficha de ${x.nombre}` : 'Máquinas'; }
   if(seccion==='dias') return diasModo==='dia' ? 'Días (agenda de un día)' : 'Días (calendario)';
@@ -3079,15 +3090,103 @@ function metaNota(n){
   const maq = [n.tractor, n.apero].filter(Boolean).join(', ') || 'sin máquina';
   return `Nº ${n.n}, ${fecha(n.fecha)}. ${n.pantalla}. ${maq}. v${n.version}${n.estado!=='pendiente'?'. '+ESTADOS_NOTA[n.estado]:''}${n.editada?'. Editada':''}`;
 }
+
+/* ---------- 1.4.3: lista «Comprobar» (puntos por probar en el móvil) ---------- */
+const COMPROBAR = [
+  {id:'p01', v:'1.4.2.8', t:'Datos para Luca: con dos labores el mismo día en un campo (por ejemplo chisel y molón) salen dos partes, uno por labor, cada uno con su superficie sin duplicar.'},
+  {id:'p02', v:'1.4.2.8', t:'Datos para Luca: el gasoil de cada visita se reparte entre los aperos por sus horas, y el precio sale con tres decimales.'},
+  {id:'p03', v:'1.4.2.8', t:'Datos para Luca: el remolque no saca parte.'},
+  {id:'p04', v:'1.4.2.9', t:'Poner punto (Inicio): con el GPS real se guarda la posición del sitio y sale el aviso del tipo, por ejemplo Piedras.'},
+  {id:'p05', v:'1.4.2.9', t:'Campos, Puntos de interés: el filtro por tipo y el orden por cercanía funcionan, y al tocar un punto se abre Google Maps en el sitio (con la app instalada).'},
+  {id:'p06', v:'1.4.2.9', t:'Puntos de interés: seleccionar con pulsación larga y eliminar pide confirmación.'},
+  {id:'p07', v:'1.4.2.9', t:'Cuaderno: «Georreferenciar» una nota con pulsación corta guarda un punto, y sale en la lista de puntos.'},
+  {id:'p08', v:'1.4.2.9', t:'Cuaderno: con pulsación larga se graba el contorno de una zona dando la vuelta con el GPS y «Terminar» (hacen falta 3 puntos).'},
+  {id:'p09', v:'1.4.2.9', t:'Cuaderno: una nota marcada «Para Luca» sale en «Datos para Luca» del día, con la sugerencia de campo.'},
+  {id:'p10', v:'1.4.2.9', t:'Los avisos de mantenimiento de Inicio abren «Antes de salir», y la pestaña se llama Taller, con el botón Lista taller.'},
+  {id:'p11', v:'1.4.2.2', t:'Seguirme encendido: con el GPS real, la app cambia sola entre Campo y Carretera.'},
+  {id:'p12', v:'1.4.3', t:'Notas de uso, Comprobar: se marca un punto como funciona, falla (con nota) o sin probar, y «Copiar resultados» deja el texto listo para pegar.'}
+];
+function infoDisp(){
+  const o = matchMedia('(orientation: landscape)').matches ? 'horizontal' : 'vertical';
+  const inst = (matchMedia('(display-mode: standalone)').matches || navigator.standalone) ? 'app instalada' : 'navegador';
+  return `${innerWidth}×${innerHeight} px, ${o}, ${inst}`;
+}
+function resumenComp(){
+  let ok=0, fa=0;
+  COMPROBAR.forEach(p=>{ const m=S.comp[p.id]; if(m && m.e==='ok') ok++; else if(m && m.e==='falla') fa++; });
+  return {ok, fa, sin:COMPROBAR.length-ok-fa};
+}
+const pestanasNotas = () => `<div class="seg" id="np"><button data-p="notas" class="${notasPest==='notas'?'sel':''}">Notas (${pendientesNotas().length})</button><button data-p="comprobar" class="${notasPest==='comprobar'?'sel':''}">Comprobar (${resumenComp().sin})</button></div>`;
+function enlazarPestanasNotas(){ document.querySelectorAll('#np button').forEach(b=>b.onclick=()=>{ notasPest=b.dataset.p; pintarNotas(); }); }
+function cambiarComp(id, e){
+  const prev = S.comp[id], i = COMPROBAR.findIndex(p=>p.id===id);
+  const aplicar = ()=>{
+    if(e==='sin') delete S.comp[id]; else S.comp[id] = {e, fecha:Date.now(), v:VERSION_APP};
+    guardar(); pintar(); toast('Guardado');
+  };
+  if(prev && prev.e==='falla' && prev.nota && e!=='falla'){
+    abrirHoja(`<h3>¿Cambiar el punto ${i+1}?</h3><p>Se borra la nota del fallo: «${esc(prev.nota)}».</p><div class="acciones"><button id="no">Cancelar</button><button class="ok" id="si">Cambiar</button></div>`,()=>{
+      $('#no').onclick=()=>cerrarHoja();
+      $('#si').onclick=()=>{ cerrarHoja(); aplicar(); };
+    });
+  } else aplicar();
+}
+function hojaFalla(id){
+  const p = COMPROBAR.find(x=>x.id===id), i = COMPROBAR.indexOf(p), prev = S.comp[id];
+  abrirHoja(`<h3>Falla el punto ${i+1}</h3><p>${esc(p.t)}</p>
+    <label class="f" for="fn">Qué ha pasado</label><textarea id="fn" rows="4" placeholder="Escribe o dicta lo que ha fallado">${prev&&prev.nota?esc(prev.nota):''}</textarea>
+    <div class="err" id="err"></div>
+    <div class="acciones"><button id="no">Cancelar</button><button class="ok" id="si">Guardar</button></div>`,()=>{
+      $('#no').onclick=()=>cerrarHoja();
+      $('#si').onclick=()=>{
+        const v = $('#fn').value.trim();
+        if(!v){ $('#err').textContent='Escribe qué ha fallado.'; return; }
+        S.comp[id] = {e:'falla', nota:v, fecha:Date.now(), v:VERSION_APP};
+        guardar(); cerrarHoja(); pintar(); toast('Guardado');
+      };
+    });
+}
+function pintarComprobar(){
+  const y = window.scrollY, r = resumenComp();
+  const fila = (p,i)=>{
+    const m = S.comp[p.id] || null, e = m ? m.e : 'sin';
+    return `<div class="cmp ${e}"><div class="cmpt"><span class="cn">${i+1}</span><span>${esc(p.t)}<span class="meta">Desde la v${esc(p.v)}${m?` · marcado el ${fecha(m.fecha)}`:''}</span></span></div>
+      ${e==='falla' && m.nota ? `<div class="cmpn">Nota: ${esc(m.nota)}</div>` : ''}
+      <div class="seg" data-id="${p.id}"><button data-e="ok" class="${e==='ok'?'sel':''}">Funciona</button><button data-e="falla" class="f ${e==='falla'?'sel':''}">Falla</button><button data-e="sin" class="s ${e==='sin'?'sel':''}">Sin probar</button></div></div>`;
+  };
+  $('#vista').innerHTML = `<div class="mes"><button class="flecha" id="vb" aria-label="Volver">${FL.izq}</button><h2>Notas de uso</h2><span style="width:44px"></span></div>
+    ${pestanasNotas()}
+    <p class="pista">Puntos por probar en el móvil. Marca cada uno: funciona, falla (con una nota) o sin probar.</p>
+    <div class="cmpres"><span>Funciona: ${r.ok}</span><span>·</span><span>Falla: ${r.fa}</span><span>·</span><span>Sin probar: ${r.sin}</span></div>
+    <div class="acciones" style="margin-top:6px"><button id="cpr">Copiar resultados</button></div>
+    <div class="err" id="errc"></div>
+    ${COMPROBAR.map(fila).join('')}`;
+  $('#vb').onclick=()=>history.back();
+  enlazarPestanasNotas();
+  document.querySelectorAll('.cmp .seg').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    const id = sg.dataset.id, e = b.dataset.e;
+    if(e==='falla') hojaFalla(id); else cambiarComp(id, e);
+  }));
+  $('#cpr').onclick=async()=>{
+    const nom = {ok:'Funciona', falla:'FALLA', sin:'Sin probar'};
+    const txt = `Resultados de comprobar mi app de mantenimiento (versión ${VERSION_APP}). Dispositivo: ${infoDisp()}.\n\n` +
+      COMPROBAR.map((p,i)=>{ const m=S.comp[p.id]; const e=m?m.e:'sin'; return `${i+1}. [${nom[e]}] ${p.t} (desde la v${p.v})${e==='falla'&&m.nota?`\n   Nota: ${m.nota}`:''}`; }).join('\n');
+    try{ await navigator.clipboard.writeText(txt); toast('Resultados copiados'); }
+    catch(e){ $('#errc').textContent='No se ha podido copiar. Inténtalo otra vez.'; }
+  };
+  window.scrollTo(0, y);
+}
 function abrirNotas(){
   if(seccion!=='notas') notasOrigen = nombrePantalla();
-  notasFiltro = 'pendientes';
+  notasFiltro = 'pendientes'; notasPest = 'notas';
   irA('notas');
 }
 function pintarNotas(){
+  if(notasPest==='comprobar') return pintarComprobar();
   const lista = S.notas.filter(n=>notasFiltro==='todas' || n.estado==='pendiente').sort((a,b)=>a.fecha-b.fecha);
   const np = pendientesNotas().length;
   $('#vista').innerHTML = `<div class="mes"><button class="flecha" id="vb" aria-label="Volver">${FL.izq}</button><h2>Notas de uso</h2><span style="width:44px"></span></div>
+    ${pestanasNotas()}
     <p class="pista">Apunta fallos, ideas o atajos mientras usas la app. Puedes dictar con el micrófono del teclado. Se guarda sola la fecha, la pantalla (${esc(notasOrigen)}), el tractor y el apero.</p>
     <div class="seg" id="nf"><button data-v="pendientes" class="${notasFiltro==='pendientes'?'sel':''}">Pendientes (${np})</button><button data-v="todas" class="${notasFiltro==='todas'?'sel':''}">Todas (${S.notas.length})</button></div>
     <div class="acciones" style="margin-top:10px"><button id="cpn">Copiar pendientes</button></div>
@@ -3095,12 +3194,13 @@ function pintarNotas(){
     <div class="notas" style="margin-top:6px">${lista.length ? lista.map(n=>`<button class="burbuja ${n.estado!=='pendiente'?'hecha':''}" data-n="${n.id}">${esc(n.texto)}<span class="meta">${esc(metaNota(n))}</span></button>`).join('') : `<div class="vacio">${notasFiltro==='todas'?'Todavía no hay notas.':'No hay notas pendientes.'} Escribe la primera abajo.</div>`}</div>
     <div class="redactar"><div class="fila2"><textarea id="nt" rows="2" placeholder="Escribe o dicta una nota"></textarea><button id="gn">Guardar</button></div></div>`;
   $('#vb').onclick=()=>history.back();
+  enlazarPestanasNotas();
   $('#nf').querySelectorAll('button').forEach(b=>b.onclick=()=>{ notasFiltro=b.dataset.v; pintarNotas(); });
   $('#gn').onclick=()=>{
     const v = $('#nt').value.trim();
     if(!v){ $('#errn').textContent='Escribe algo antes de guardar.'; return; }
     const t = tractor(S.sel.tractor), a = apero(S.sel.apero);
-    S.notas.push({id:nuevoId('n'), n:S.notaSig++, fecha:Date.now(), texto:v, pantalla:notasOrigen, tractor:t?t.nombre:'', apero:a?a.nombre:'', version:VERSION_APP, estado:'pendiente'});
+    S.notas.push({id:nuevoId('n'), n:S.notaSig++, fecha:Date.now(), texto:v, pantalla:notasOrigen, tractor:t?t.nombre:'', apero:a?a.nombre:'', version:VERSION_APP, estado:'pendiente', disp:infoDisp()});
     guardar(); pintar(); toast('Nota guardada');
     window.scrollTo(0, document.body.scrollHeight);
   };
@@ -3108,7 +3208,7 @@ function pintarNotas(){
     const p = pendientesNotas().sort((a,b)=>a.fecha-b.fecha);
     if(!p.length){ $('#errn').textContent='No hay notas pendientes que copiar.'; return; }
     const txt = `Analiza estas notas de uso de mi app de mantenimiento (versión ${VERSION_APP}). Para cada una, por su número, dime qué crees que pasa, qué propones y en qué versión entraría.\n\n` +
-      p.map(n=>`Nº ${n.n} | ${fechaNota(n.fecha)} | Pantalla: ${n.pantalla} | Tractor: ${n.tractor||'ninguno'} | Apero: ${n.apero||'ninguno'} | v${n.version}\n${n.texto}`).join('\n\n');
+      p.map(n=>`Nº ${n.n} | ${fechaNota(n.fecha)} | Pantalla: ${n.pantalla} | Tractor: ${n.tractor||'ninguno'} | Apero: ${n.apero||'ninguno'} | v${n.version}${n.disp?` | Dispositivo: ${n.disp}`:''}\n${n.texto}`).join('\n\n');
     try{ await navigator.clipboard.writeText(txt); toast(`${p.length} ${p.length===1?'nota copiada':'notas copiadas'}`); }
     catch(e){ $('#errn').textContent='No se ha podido copiar. Inténtalo otra vez.'; }
   };
@@ -3117,7 +3217,7 @@ function pintarNotas(){
 }
 function hojaNota(id){
   const n = S.notas.find(x=>x.id===id); if(!n) return;
-  abrirHoja(`<h3>Nota nº ${n.n}</h3><p>${esc(metaNota(n))}</p>
+  abrirHoja(`<h3>Nota nº ${n.n}</h3><p>${esc(metaNota(n))}${n.disp?` Dispositivo: ${esc(n.disp)}.`:''}</p>
     <label class="f" for="tx">Texto</label><textarea id="tx" rows="4">${esc(n.texto)}</textarea>
     <label class="f">Estado</label><div class="seg" id="es">${Object.entries(ESTADOS_NOTA).map(([v,t])=>`<button data-v="${v}" class="${n.estado===v?'sel':''}">${t}</button>`).join('')}</div>
     <div class="err" id="err"></div>
@@ -3493,6 +3593,11 @@ function ajGasoil(){
 
 /* ---------- novedades de la versión ---------- */
 const NOVEDADES = [
+  'Notas de uso: nueva pestaña Comprobar, con una lista de puntos por probar en el móvil. Marca cada uno como funciona, falla (con una nota) o sin probar.',
+  '«Copiar resultados» prepara la lista para pegarla en un chat con Claude.',
+  'Las notas nuevas guardan también el tamaño de pantalla, si estaba en horizontal o vertical y si era la app instalada.'
+];
+const NOVEDADES_1429 = [
   'Puntos de interés: nuevo botón «Poner punto» en Inicio. Estando en el sitio, eliges el tipo (piedra, corro de piedra u otro) y, si quieres, escribes una nota. Se guarda la posición del GPS.',
   'En Campos, nuevo botón «Puntos de interés»: la lista se filtra por tipo, se ordena por fecha o por cercanía, cada punto abre Google Maps y se pueden seleccionar y eliminar uno o varios.',
   'En Inicio sale un aviso por cada tipo de punto, encima de los de mantenimiento. Se pueden desactivar en la lista. Al pulsarlo se abre la lista ya filtrada. Los avisos de mantenimiento de Inicio ahora abren «Antes de salir».',
