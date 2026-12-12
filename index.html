@@ -326,6 +326,7 @@ button.mov{cursor:pointer}
 .cmpn{font-size:14px;margin:8px 0 0 36px;color:var(--stop)}
 .cmp .seg{margin:10px 0 0}
 .cmp .seg button.f.sel{background:var(--stop);border-color:var(--stop);color:#fff}
+.env p{margin:6px 0}.env .res{font-size:14px;color:var(--muted,inherit);margin:8px 0}.env .ult{font-size:13px;opacity:.75;margin:4px 0 10px}.env .acciones button[disabled]{opacity:.45}
 .cmp .seg button.s.sel{background:var(--line);border-color:var(--line);color:var(--text)}
 .cmpres{display:flex;gap:8px;margin:6px 0 4px;font-size:13px;color:var(--text2);flex-wrap:wrap}
 .redactar{position:sticky;bottom:72px;background:var(--bg);padding:10px 0 4px;margin-top:12px}
@@ -596,7 +597,7 @@ const SECCIONES = [
 
 const H = 3600000;
 const CLAVE = 'mant-app-v1';
-const VERSION_APP = '1.4.3';
+const VERSION_APP = '1.4.3.1';
 
 function estadoInicial(){
   return {
@@ -3116,7 +3117,7 @@ function resumenComp(){
   COMPROBAR.forEach(p=>{ const m=S.comp[p.id]; if(m && m.e==='ok') ok++; else if(m && m.e==='falla') fa++; });
   return {ok, fa, sin:COMPROBAR.length-ok-fa};
 }
-const pestanasNotas = () => `<div class="seg" id="np"><button data-p="notas" class="${notasPest==='notas'?'sel':''}">Notas (${pendientesNotas().length})</button><button data-p="comprobar" class="${notasPest==='comprobar'?'sel':''}">Comprobar (${resumenComp().sin})</button></div>`;
+const pestanasNotas = () => `<div class="seg" id="np"><button data-p="notas" class="${notasPest==='notas'?'sel':''}">Notas (${pendientesNotas().length})</button><button data-p="comprobar" class="${notasPest==='comprobar'?'sel':''}">Comprobar (${resumenComp().sin})</button><button data-p="enviar" class="${notasPest==='enviar'?'sel':''}">Enviar</button></div>`;
 function enlazarPestanasNotas(){ document.querySelectorAll('#np button').forEach(b=>b.onclick=()=>{ notasPest=b.dataset.p; pintarNotas(); }); }
 function cambiarComp(id, e){
   const prev = S.comp[id], i = COMPROBAR.findIndex(p=>p.id===id);
@@ -3176,13 +3177,121 @@ function pintarComprobar(){
   };
   window.scrollTo(0, y);
 }
+
+/* ---------- 1.4.3.1: «Enviar a Claude» (puente de notas y Comprobar) ---------- */
+const ENV_CLAVE = 'mant-envio-claude';
+let envio = {ultimo:0};
+try{ envio = Object.assign(envio, JSON.parse(localStorage.getItem(ENV_CLAVE))||{}); }catch(e){}
+const guardarEnvio = () => { try{ localStorage.setItem(ENV_CLAVE, JSON.stringify(envio)); }catch(e){} };
+let envModo = 'nuevo', envArchivo = null;
+const envFecha = ms => new Date(ms).toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'})+' '+hora(ms);
+const nuevoDesde = (ms, ult) => !ult || (ms||0) > ult;
+const notaNueva = (n, ult) => nuevoDesde(Math.max(n.fecha||0, n.cambio||0), ult);
+const compNuevo = (m, ult) => !!m && nuevoDesde(m.fecha, ult);
+function envContenido(modo){
+  const ult = modo==='nuevo' ? envio.ultimo : 0;
+  const todas = [...S.notas].sort((a,b)=>a.fecha-b.fecha);
+  const notasSel = modo==='nuevo' ? todas.filter(n=>n.estado==='pendiente' || notaNueva(n, envio.ultimo)) : todas;
+  const compSel = COMPROBAR.filter(p=>modo==='todo' || compNuevo(S.comp[p.id], envio.ultimo) || !S.comp[p.id]);
+  return {ult, notasSel, compSel};
+}
+function envArchivos(modo){
+  const {notasSel, compSel} = envContenido(modo), r = resumenComp(), ahora = Date.now();
+  const nom = {ok:'Funciona', falla:'FALLA', sin:'Sin probar'};
+  const pend = S.notas.filter(n=>n.estado==='pendiente').length;
+  const resumen = `# Resumen del envío desde el móvil\n\n- App: mantenimiento de maquinaria, versión ${VERSION_APP}\n- Enviado: ${envFecha(ahora)}\n- Dispositivo: ${infoDisp()}\n- Modo: ${modo==='nuevo'?'Lo nuevo (desde el último envío'+(envio.ultimo?', '+envFecha(envio.ultimo):', que es el primero')+')':'Todo'}\n- Notas incluidas: ${notasSel.length} (pendientes en total: ${pend})\n- Comprobar: ${r.ok} funcionan, ${r.fa} fallan, ${r.sin} sin probar\n\n## Qué hacer con esto\n\nAnaliza mejoras.md (notas de uso, la lista de mejoras por confirmar) y comprobar.md (lo que he probado en el móvil). Para cada nota, por su número, dime qué crees que pasa, qué propones y en qué versión entraría. Para cada fallo de Comprobar, dime la causa probable. Distingue lo que ves en los archivos de lo que supones.\n\nAlejandro lo guarda en la carpeta del proyecto antes de analizarlo. Los datos completos están en datos.json.\n`;
+  const mejoras = `# Mejoras y notas de uso (${notasSel.length})\n\n` + (notasSel.length ? notasSel.map(n=>`## Nº ${n.n} · ${ESTADOS_NOTA[n.estado]}${modo==='nuevo'&&notaNueva(n,envio.ultimo)?' (nuevo)':''}\n- Fecha: ${fechaNota(n.fecha)}${n.cambio?` (cambio ${fechaNota(n.cambio)})`:''}\n- Pantalla: ${n.pantalla}\n- Tractor: ${n.tractor||'ninguno'} · Apero: ${n.apero||'ninguno'}\n- Versión: ${n.version}${n.disp?`\n- Dispositivo: ${n.disp}`:''}\n\n${n.texto}\n`).join('\n') : 'No hay notas que enviar.\n');
+  const comprobar = `# Comprobar (versión ${VERSION_APP})\n\nFunciona: ${r.ok} · Falla: ${r.fa} · Sin probar: ${r.sin}\n\n` + compSel.map(p=>{ const m=S.comp[p.id], e=m?m.e:'sin', i=COMPROBAR.indexOf(p)+1; return `${i}. [${nom[e]}]${compNuevo(m,envio.ultimo)&&modo==='nuevo'?' (nuevo)':''} ${p.t} (desde la v${p.v})${m?` · marcado el ${envFecha(m.fecha)}`:''}${e==='falla'&&m.nota?`\n   Nota: ${m.nota}`:''}`; }).join('\n') + '\n';
+  const datos = {version:VERSION_APP, enviado:new Date(ahora).toISOString(), dispositivo:infoDisp(), modo,
+    tractores:S.tractores, aperos:S.aperos, mantenimientos:S.mants, hechos:S.hechos, averias:S.averias,
+    notas:S.notas, comprobar:S.comp, codigosFallo:S.codigos, deposito:S.deposito};
+  return [{n:'resumen.md', t:resumen}, {n:'mejoras.md', t:mejoras}, {n:'comprobar.md', t:comprobar}, {n:'datos.json', t:JSON.stringify(datos,null,1)}];
+}
+/* zip sin comprimir (store), hecho a mano */
+const CRC_T = (()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c = c&1 ? 0xEDB88320^(c>>>1) : c>>>1; t[n]=c>>>0; } return t; })();
+const crc32 = b => { let c=0xFFFFFFFF; for(let i=0;i<b.length;i++) c = CRC_T[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; };
+function hacerZip(arch){
+  const enc = new TextEncoder(), d = new Date(), partes = [], cen = [];
+  const dt = ((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1))&0xFFFF, dd = (((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate())&0xFFFF;
+  let off = 0;
+  arch.forEach(a=>{
+    const nb = enc.encode(a.n), db = enc.encode(a.t), crc = crc32(db);
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0,0x04034b50,true); lh.setUint16(4,20,true); lh.setUint16(6,0x0800,true); lh.setUint16(8,0,true);
+    lh.setUint16(10,dt,true); lh.setUint16(12,dd,true); lh.setUint32(14,crc,true); lh.setUint32(18,db.length,true); lh.setUint32(22,db.length,true); lh.setUint16(26,nb.length,true); lh.setUint16(28,0,true);
+    partes.push(new Uint8Array(lh.buffer), nb, db);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0,0x02014b50,true); ch.setUint16(4,20,true); ch.setUint16(6,20,true); ch.setUint16(8,0x0800,true); ch.setUint16(10,0,true);
+    ch.setUint16(12,dt,true); ch.setUint16(14,dd,true); ch.setUint32(16,crc,true); ch.setUint32(20,db.length,true); ch.setUint32(24,db.length,true); ch.setUint16(28,nb.length,true);
+    ch.setUint32(42,off,true);
+    cen.push(new Uint8Array(ch.buffer), nb);
+    off += 30+nb.length+db.length;
+  });
+  const tam = cen.reduce((s,x)=>s+x.length,0);
+  const fin = new DataView(new ArrayBuffer(22));
+  fin.setUint32(0,0x06054b50,true); fin.setUint16(8,arch.length,true); fin.setUint16(10,arch.length,true); fin.setUint32(12,tam,true); fin.setUint32(16,off,true);
+  return new Blob([...partes, ...cen, new Uint8Array(fin.buffer)], {type:'application/zip'});
+}
+function nombreEnvio(ext){
+  const d = new Date(), p = n => String(n).padStart(2,'0');
+  return `mantenimiento-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.${ext}`;
+}
+function prepararEnvio(){
+  const arch = envArchivos(envModo);
+  const zip = hacerZip(arch);
+  const txt = arch.filter(a=>a.n!=='datos.json').map(a=>`===== ${a.n} =====\n${a.t}`).join('\n\n');
+  const fz = new File([zip], nombreEnvio('zip'), {type:'application/zip'});
+  const ft = new File([txt], nombreEnvio('txt'), {type:'text/plain'});
+  let usar = fz;
+  try{ if(navigator.canShare && !navigator.canShare({files:[fz]})) usar = ft; }catch(e){ usar = ft; }
+  envArchivo = {modo:envModo, zip:fz, txt:ft, usar, hora:Date.now()};
+}
+function marcarEnviado(){ envio.ultimo = Date.now(); guardarEnvio(); envArchivo = null; pintarEnviar(); }
+function descargarEnvio(f){
+  const u = URL.createObjectURL(f), a = document.createElement('a');
+  a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u), 30000);
+}
+function pintarEnviar(){
+  const c = envContenido(envModo), r = resumenComp();
+  const hayArch = envArchivo && envArchivo.modo===envModo;
+  const fres = envModo==='nuevo' && c.ult ? `desde el último envío` : 'todo';
+  $('#vista').innerHTML = `<div class="mes"><button class="flecha" id="vb" aria-label="Volver">${FL.izq}</button><h2>Notas de uso</h2><span style="width:44px"></span></div>
+    ${pestanasNotas()}
+    <div class="env">
+    <p class="pista">Prepara un archivo con tus notas y lo de Comprobar para analizarlo con Claude. No lleva claves ni contraseñas.</p>
+    <div class="seg" id="em"><button data-m="nuevo" class="${envModo==='nuevo'?'sel':''}">Lo nuevo</button><button data-m="todo" class="${envModo==='todo'?'sel':''}">Todo</button></div>
+    <div class="res">Incluye ${c.notasSel.length} ${c.notasSel.length===1?'nota':'notas'} y ${c.compSel.length} de 12 puntos de Comprobar (${fres}). Comprobar ahora: ${r.ok} funcionan, ${r.fa} fallan, ${r.sin} sin probar.</div>
+    <div class="ult">${envio.ultimo ? 'Último envío: '+envFecha(envio.ultimo)+'.' : 'Todavía no has enviado nada.'}</div>
+    <div class="acciones"><button id="ep" class="${hayArch?'':'ok'}">${hayArch?'Preparar otra vez':'1. Preparar archivo'}</button></div>
+    ${hayArch ? `<div class="res">Archivo listo: ${esc(envArchivo.usar.name)} (${Math.max(1,Math.round(envArchivo.usar.size/1024))} KB)${envArchivo.usar===envArchivo.txt?'. Tu móvil no comparte .zip, así que va como texto (sin datos.json).':''}</div>
+    <div class="acciones"><button class="ok" id="ee">2. Enviar (menú Compartir)</button></div>
+    <div class="acciones"><button id="ed">Descargar al móvil</button></div>` : ''}
+    <div class="err" id="ere"></div>
+    <p class="pista">Camino normal: Enviar, elige Drive, y se guarda en Claud\\Desde el móvil. Después, en un chat del ordenador, Claude lo mueve a la carpeta del proyecto y lo analiza. Si cancelas el menú Compartir, no cuenta como enviado.</p>
+    </div>`;
+  $('#vb').onclick=()=>history.back();
+  enlazarPestanasNotas();
+  $('#em').querySelectorAll('button').forEach(b=>b.onclick=()=>{ envModo=b.dataset.m; pintarEnviar(); });
+  $('#ep').onclick=()=>{ try{ prepararEnvio(); toast('Archivo preparado'); }catch(e){ $('#ere').textContent='No se ha podido preparar el archivo.'; return; } pintarEnviar(); };
+  if(hayArch){
+    $('#ee').onclick=async()=>{
+      const f = envArchivo.usar;
+      if(!navigator.share){ $('#ere').textContent='Este navegador no puede compartir archivos. Usa «Descargar al móvil».'; return; }
+      try{ await navigator.share({files:[f], title:'Mantenimiento maquinaria'}); marcarEnviado(); toast('Enviado'); }
+      catch(e){ if(e && e.name==='AbortError') toast('Cancelado, no cuenta como enviado'); else $('#ere').textContent='No se ha podido compartir. Prueba «Descargar al móvil» o vuelve a preparar el archivo.'; }
+    };
+    $('#ed').onclick=()=>{ try{ descargarEnvio(envArchivo.usar); marcarEnviado(); toast('Descargado'); }catch(e){ $('#ere').textContent='No se ha podido descargar.'; } };
+  }
+}
 function abrirNotas(){
   if(seccion!=='notas') notasOrigen = nombrePantalla();
-  notasFiltro = 'pendientes'; notasPest = 'notas';
+  notasFiltro = 'pendientes'; notasPest = 'notas'; envArchivo = null;
   irA('notas');
 }
 function pintarNotas(){
   if(notasPest==='comprobar') return pintarComprobar();
+  if(notasPest==='enviar') return pintarEnviar();
   const lista = S.notas.filter(n=>notasFiltro==='todas' || n.estado==='pendiente').sort((a,b)=>a.fecha-b.fecha);
   const np = pendientesNotas().length;
   $('#vista').innerHTML = `<div class="mes"><button class="flecha" id="vb" aria-label="Volver">${FL.izq}</button><h2>Notas de uso</h2><span style="width:44px"></span></div>
@@ -3592,10 +3701,15 @@ function ajGasoil(){
 }
 
 /* ---------- novedades de la versión ---------- */
-const NOVEDADES = [
+const NOVEDADES_143 = [
   'Notas de uso: nueva pestaña Comprobar, con una lista de puntos por probar en el móvil. Marca cada uno como funciona, falla (con una nota) o sin probar.',
   '«Copiar resultados» prepara la lista para pegarla en un chat con Claude.',
   'Las notas nuevas guardan también el tamaño de pantalla, si estaba en horizontal o vertical y si era la app instalada.'
+];
+const NOVEDADES = [
+  'Notas de uso: nueva pestaña Enviar. Prepara un archivo (.zip) con tus notas y lo de Comprobar y lo mandas con el menú Compartir (por ejemplo a Drive) o lo descargas.',
+  'Dos modos: «Lo nuevo» (desde el último envío) y «Todo». Si cancelas el menú Compartir, no cuenta como enviado.',
+  'No lleva claves ni contraseñas. Si tu móvil no comparte .zip, va como texto.'
 ];
 const NOVEDADES_1429 = [
   'Puntos de interés: nuevo botón «Poner punto» en Inicio. Estando en el sitio, eliges el tipo (piedra, corro de piedra u otro) y, si quieres, escribes una nota. Se guarda la posición del GPS.',
